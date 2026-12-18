@@ -39,7 +39,8 @@ chatbotx contacts sequence add <identifier> --sequenceIds <sequenceIds>
 chatbotx contacts inboxes list <identifier>            # per-channel contact-inbox connections
 
 chatbotx contacts messages list <identifier>           # [--perPage --cursor]
-chatbotx contacts message send <identifier>            # [--text --files --mediaFile --flowId --nodeId --inboxId ...]
+chatbotx contacts message send <identifier>            # [--text --files --mediaFile --attachments --flowId --nodeId --inboxId ...]
+                                                     # --attachments: JSON array, 1-10, in order: [{"uploadId"},{"mediaFileId"}]
 chatbotx contacts flow add <identifier> --flowId <flowId>
 chatbotx contacts coupons list <identifier>            # coupons issued to the contact
 ```
@@ -56,6 +57,9 @@ chatbotx conversations disable-bot add <id>
 
 chatbotx conversations messages list <conversationId>  # [--perPage --cursor]
 chatbotx conversations message send <conversationId>   # same options as contacts message send
+chatbotx messages attachment-upload create --fileName <name> --mimeType <type> --size <bytes>  # max 50 MB; returns uploadId, uploadUrl, contentType
+                                                     # PUT the bytes to uploadUrl within 5 minutes with exactly that Content-Type,
+                                                     # then send within 24 hours with --attachments '[{"uploadId":"<id>"}]'
 chatbotx conversations message delete <conversationId> <messageId> --createdAt <createdAt>
 ```
 
@@ -188,7 +192,7 @@ chatbotx webchats list / get / create / update / delete
 chatbotx user-persistent-menus list / get / create / update / delete
 chatbotx dynamic-images list / get / create / update / delete
 chatbotx email-topics list / get / create / update / delete
-chatbotx media-library files-upload-url --fileName <fileName> --mimeType <mimeType>
+chatbotx media-library files-upload-url --fileName <fileName> --mimeType <mimeType>  # [--size <bytes>] max 50 MB
 chatbotx media-library files-move --fileIds <fileIds>       # [--folderId]
 ```
 
