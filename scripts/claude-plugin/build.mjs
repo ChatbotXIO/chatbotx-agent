@@ -5,14 +5,19 @@
 // The SKILL.md frontmatter keeps only name, description and license (claude.ai, Cowork and the
 // plugin directory reject or refuse other keys); ClawHub-only keys stay in skills/. ClawHub listing files (skill-card.md) are left out.
 //
+// The CLI skill (chatbotx) is left out (EXCLUDED_SKILLS): it tells the agent to install the `chatbotx`
+// npm package, which the plugin directory allows only for Verified organizations. It still ships
+// from skills/ through ClawHub, OpenClaw and `npx skills add`.
+//
 // It also copies the root portable manifest (plugin.json, mcp.json) and LICENSE, so hosts that read
-// .claude-plugin/marketplace.json as a portable plugin (Codex) still find the MCP server.
+// .claude-plugin/marketplace.json as a portable plugin (Codex) still find the MCP server. The copied
+// mcp.json points at the Claude profile (/mcp/claude), the endpoint .claude-plugin/plugin.json declares.
 //
 // Usage: node scripts/claude-plugin/build.mjs          write the generated files
 //        node scripts/claude-plugin/build.mjs --check  exit 1 if the output is out of date
 
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -29,6 +34,9 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 const TOP_LEVEL_KEY = /^([A-Za-z][\w-]*):/;
 // skill-card.md is ClawHub listing copy, not something the agent loads.
 const EXCLUDED_FILES = new Set(["skill-card.md"]);
+// Skill directories left out of the Claude plugin build (see the header comment).
+export const EXCLUDED_SKILLS = new Set(["chatbotx"]);
+export const CLAUDE_MCP_URL = "https://app.chatbotx.io/mcp/claude";
 
 // The plugin declares the ChatbotX MCP server itself (plugins/chatbotx/.claude-plugin/plugin.json),
 // so its skills must not tell anyone to add a server by hand: the directory review rejects text that
@@ -121,6 +129,7 @@ export function buildOutputs() {
   const outputs = new Map();
   for (const sourcePath of listMarkdownFiles(SOURCE_DIR)) {
     const relPath = relative(SOURCE_DIR, sourcePath);
+    if (EXCLUDED_SKILLS.has(relPath.split(sep)[0])) continue;
     const content = readFileSync(sourcePath, "utf8");
     const isSkillFile = relPath.endsWith("SKILL.md");
     outputs.set(relPath, isSkillFile ? toBundledServerSkill(toPortableSkill(content, `skills/${relPath}`)) : content);
@@ -128,9 +137,19 @@ export function buildOutputs() {
   return outputs;
 }
 
+// Points every server of the copied mcp.json at the Claude profile endpoint.
+export function toClaudeMcpConfig(json) {
+  const config = JSON.parse(json);
+  for (const server of Object.values(config.mcpServers ?? {})) server.url = CLAUDE_MCP_URL;
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
 export function buildRootCopies() {
   return new Map(
-    COPIED_ROOT_FILES.map((name) => [name, readFileSync(join(REPO_ROOT, name), "utf8")]),
+    COPIED_ROOT_FILES.map((name) => {
+      const content = readFileSync(join(REPO_ROOT, name), "utf8");
+      return [name, name === "mcp.json" ? toClaudeMcpConfig(content) : content];
+    }),
   );
 }
 
