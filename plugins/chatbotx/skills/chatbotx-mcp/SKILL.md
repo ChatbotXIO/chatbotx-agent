@@ -131,6 +131,11 @@ connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that direc
 8. Never report success after `isError`, `403`, `404`, `422`, or a business failure. Distinguish
    created, queued, accepted, and delivered.
 9. Do not put workspace tokens in prompts, logs, generated docs, or committed config.
+10. To send files, prefer File Manager files: `attachments: [{ mediaFileId }]` (1 to 10, in order,
+    with or without `text`). A new file needs `messages_create_attachment_upload` (found with
+    `search_tools`) and then an HTTP `PUT` of the bytes, which MCP tools cannot do. A 422
+    `attachmentUploadInvalid` with reason `alreadyUsed` means an earlier message may already have
+    been sent: check the conversation before sending again.
 
 ## Troubleshooting
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The CLI catalog documents sending files with a message: `--attachments` on `message send` and
+  `messages attachment-upload create` (max 50 MB), plus `--size` on `media-library files-upload-url`.
+- The MCP skill explains how to send files and what `alreadyUsed` means.
+
 ## 1.2.3
 
 - The Claude plugin copy of the skills no longer tells anyone to add an MCP server by hand. Its
