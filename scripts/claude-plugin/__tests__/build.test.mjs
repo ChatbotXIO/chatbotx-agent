@@ -109,11 +109,14 @@ test("plugin skills never tell the user to add an MCP server by hand", () => {
   }
 });
 
+const mcpSource = readFileSync(join(SKILLS_DIR, "chatbotx-mcp", "SKILL.md"), "utf8");
+const builtMcp = () => buildOutputs().get("chatbotx-mcp/SKILL.md");
+
 test("toBundledServerSkill swaps only the Setup and MCP alternative sections", () => {
-  const input = "name: chatbotx-mcp\n\n## Setup\n\nclaude mcp add x\n\n## Workflow\n\nkeep\n\n## MCP alternative\n\nold\n";
+  const input = `${mcpSource}\n## MCP alternative\n\nold\n`;
   const out = toBundledServerSkill(input);
   assert.match(out, /already declares the ChatbotX MCP server/);
-  assert.match(out, /## Workflow\n\nkeep/);
+  assert.match(out, /## Workflow\n\n1\. /);
   assert.doesNotMatch(out, /claude mcp add|\nold/);
 });
 
@@ -163,4 +166,62 @@ test("the Claude connection keeps a fallback when no api_* tool is listed", () =
   const skill = buildOutputs().get("chatbotx-mcp/SKILL.md");
   assert.match(skill, /No `search_tools` or `call_tool`/);
   assert.match(skill, /no listed `api_\*` tool can run the operation[\s\S]*?the tool for its kind is not listed[\s\S]*?`api_search` finds nothing\), the operation is\s+not available on this connection/);
+});
+
+test("the built MCP skill names search_tools and call_tool only where it says the connection has neither", () => {
+  const lines = builtMcp().split("\n").filter((line) => /search_tools|call_tool/.test(line));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^- No `search_tools` or `call_tool`\./);
+  assert.match(builtMcp(), /^4\. Use a named tool when one fits; otherwise the `api_\*` tools/m);
+});
+
+test("the built MCP skill has no OpenAPI or spec-refresh wording", () => {
+  assert.doesNotMatch(builtMcp(), /openapi|refreshes/i);
+});
+
+test("the built MCP tool list matches /mcp/claude", () => {
+  const skill = builtMcp();
+  assert.match(skill, /^## Tools on this connection$/m);
+  assert.doesNotMatch(skill, /^## Default tools$/m);
+  assert.match(skill, /^\| `get_guide` \|/m);
+  assert.doesNotMatch(skill, /^\| Connections \||^\| `?(?:connections_create|connection_providers_list|connect_sessions_get)/m);
+  assert.match(skill, /^\| Contacts \| `contacts_create`/m);
+  assert.match(skill, /`api_\*` tools are added when the server lists them/);
+  assert.match(skill, /^- The named tools above, plus `get_guide`\.$/m);
+  for (const [, anchor] of skill.matchAll(/\]\(#([\w-]+)\)/g)) {
+    const headings = [...skill.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w ]/g, "").replace(/ /g, "-"));
+    assert.ok(headings.includes(anchor), `#${anchor} has no heading`);
+  }
+});
+
+test("every tool the built MCP skill names in its tables exists in the source skill", () => {
+  const tools = [...builtMcp().matchAll(/^\|[^\n]*$/gm)].flatMap((row) => [...row[0].matchAll(/`([a-z][a-z_]*_[a-z_]+)`/g)].map((m) => m[1]));
+  assert.ok(tools.length > 20);
+  for (const tool of tools) assert.ok(mcpSource.includes(`\`${tool}\``), tool);
+});
+
+test("toBundledServerSkill throws when a rewritten MCP passage is missing", () => {
+  assert.throws(() => toBundledServerSkill(mcpSource.replace("filtered by the token's scopes", "filtered by scopes")), /passage to rewrite not found: Tools are generated/);
+  assert.throws(() => toBundledServerSkill(mcpSource.replace("## Default tools", "## Tools")), /Default tools section/);
+  assert.throws(() => toBundledServerSkill(mcpSource.replace("refreshes the OpenAPI spec", "reloads the spec")), /passage to rewrite not found: - New API not visible/);
+});
+
+test("the shared skills/chatbotx-mcp source still documents search_tools", () => {
+  assert.ok((mcpSource.match(/search_tools/g) ?? []).length >= 5);
+});
+
+test("toBundledServerSkill throws when the Connections row of the tool table changes", () => {
+  assert.throws(() => toBundledServerSkill(mcpSource.replace("| Connections |", "| Channel connections |")), /Connections row/);
+  const moved = mcpSource.replace(", `connect_sessions_get` |", " |").replace("| Conversations | `conversations_list`", "| Conversations | `connect_sessions_get`, `conversations_list`");
+  assert.notEqual(moved, mcpSource);
+  assert.throws(() => toBundledServerSkill(moved), /Connections row/);
+});
+
+test("toBundledServerSkill takes the category table from the Default tools section only", () => {
+  const start = mcpSource.indexOf("| Category | Tools |");
+  const end = mcpSource.indexOf("\n\n", start);
+  const table = mcpSource.slice(start, end + 1);
+  const moved = mcpSource.replace(table, "").replace("## Discovery tools", `${table}\n## Discovery tools`);
+  assert.notEqual(moved, mcpSource);
+  assert.throws(() => toBundledServerSkill(moved), /category table was not found/);
 });

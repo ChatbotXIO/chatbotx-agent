@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.6
+
+- The Claude plugin's `chatbotx-mcp` skill describes only the Claude connection (`/mcp/claude`). It no
+  longer mentions the OpenAPI spec or a server-side spec refresh, and names `search_tools` and
+  `call_tool` only to say the connection has neither. Its tool list is the named tools plus
+  `get_guide`, without the Connections tools, and notes the `api_*` tools when the server lists them.
+- `skills/` is unchanged apart from the version.
+
 ## 1.2.5
 
 - The `chatbotx-mcp` skill, the plugin README and the main README describe the Claude connection's
