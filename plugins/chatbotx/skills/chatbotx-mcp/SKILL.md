@@ -6,7 +6,7 @@ description: "Use the ChatbotX MCP server's tools to operate a ChatbotX workspac
 # ChatbotX MCP
 
 Use the official ChatbotX MCP server to give AI agents tool access to a ChatbotX workspace.
-Tools are generated from the workspace's OpenAPI spec and filtered by the token's scopes.
+The tools you see are filtered by the token's scopes.
 
 ## Setup
 
@@ -25,11 +25,7 @@ If the tools are not connected yet, run `/mcp` in Claude Code and sign in to `ch
 2. Call `capabilities_get` to resolve inboxes, templates, fields, tags, flows, and sequences.
 3. Resolve ids. Most writes take ids, not display names. When a name matches more than one row,
    ask the user which one; do not pick the first.
-4. Use the default tools for common operations. For anything else, find the tool with
-   `search_tools` (an English "action + resource" query) and run it with `call_tool`. The
-   [Claude connection](#claude-connection) has no `search_tools` or `call_tool`; there, when no
-   named tool fits and the `api_*` tools are listed, use `api_search`, `api_describe` and
-   `api_read` / `api_write` / `api_delete` instead.
+4. Use a named tool when one fits; otherwise the `api_*` tools as in [Claude connection](#claude-connection).
 5. When a write returns `CONFIRMATION_REQUIRED`, follow [Confirmation](#confirmation).
 6. Verify each write with the matching `get`, `list`, or message-history tool.
 
@@ -56,17 +52,11 @@ Call these before anything else.
 | `token_get` | Get the calling token's workspace id, permission (`read_only`/`full`), and scopes. |
 | `schemas_flow_spec` | Get the JSON Schema for the flow-spec DSL accepted by flow create/update/publish/validate tools. |
 
-## Default tools
-
-`tools/list` returns a curated default set plus three meta-tools rather than the whole API.
+## Tools on this connection
 
 | Tool | Description |
 |---|---|
-| `search_tools` | Search the full API for a tool outside the default set. Returns name, description, and input schema. Queries must be English. |
-| `call_tool` | Execute any tool by name, including tools found by `search_tools`. Pass fields at the top level, not nested under a body object. |
 | `get_guide` | Read an operational guide for approvals, flows, inbox handover, contacts, or pipelines. |
-
-Current default categories:
 
 | Category | Tools |
 |---|---|
@@ -74,7 +64,6 @@ Current default categories:
 | AI Agents | `ai_agents_list`, `ai_agents_create`, `ai_agents_update`, `ai_files_list`, `ai_functions_list` |
 | Analytics | `analytics_new_contact_counts_per_day`, `analytics_blocked_contacts_per_day`, `analytics_flow_stats`, `analytics_broadcast_stats`, `analytics_sequence_step_stats` |
 | Broadcasts | `broadcasts_list`, `broadcasts_get`, `broadcasts_stop` |
-| Connections | `connections_create`, `connection_providers_list`, `connect_sessions_get` |
 | Contacts | `contacts_create`, `contacts_get`, `contacts_list`, `contacts_list_tags`, `contacts_add_tags_by_name`, `contacts_list_custom_fields`, `contacts_set_custom_field`, `contacts_list_messages`, `contacts_send_message`, `contacts_send_flow`, `contacts_list_sequences`, `contacts_subscribe_sequences` |
 | Conversations | `conversations_list`, `conversations_get`, `conversations_assign` |
 | Error Logs | `error_logs_list` |
@@ -86,17 +75,14 @@ Current default categories:
 | Posts | `post_analytics_summary` |
 | Sequences | `sequences_list`, `sequences_get`, `sequences_update` |
 
-Everything else is reachable through `search_tools` and `call_tool` when the token is authorized:
-deletes, coupons, products, webhooks, saved replies, tag/trigger/inbox/custom-field management,
-connection lifecycle (disconnect, reconnect, verify), workspace members, and other less common
-operations.
+The `api_*` tools are added when the server lists them (see [Claude connection](#claude-connection)).
 
 ## Claude connection
 
 The ChatbotX plugin and connector for Claude (claude.ai, Claude Desktop, Cowork, Claude Code)
 connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that directory:
 
-- Every default tool above except the three Connections tools, plus `get_guide`.
+- The named tools above, plus `get_guide`.
 - No `search_tools` or `call_tool`. Connecting channels is done in the ChatbotX app, never through
   this connection, whatever else is listed.
 - Prefer a named tool. Only when none fits and the `api_*` tools are listed, find the operation
@@ -120,10 +106,8 @@ connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that direc
 ## Scope and read-only behavior
 
 - A token missing a scope does not see that scope's tools in `tools/list`.
-- A `read_only` token only sees read-only default tools.
+- A `read_only` token only sees read-only tools.
 - `capabilities_get` and `token_get` are always visible so the agent can discover what it can do.
-- `search_tools` can find tools that are not in `tools/list`, but the API still returns `403` when
-  the token is not authorized.
 - If token introspection hits a transient network failure, filtering may fail open in `tools/list`.
   The API call still enforces the real permissions.
 
@@ -137,7 +121,7 @@ connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that direc
    real customers.
 4. For flows, call `schemas_flow_spec` and `flows_validate` before publishing a generated spec.
    A draft-only request never publishes or sends.
-5. For destructive operations found through `search_tools` or `api_search`, fetch the current resource first and
+5. For destructive operations found through `api_search`, fetch the current resource first and
    verify the exact id.
 6. When a tool returns a URL, `nextAction`, or `awaiting_selection` (OAuth or channel connection),
    show it to the user and wait for them to finish before reading the connection state.
@@ -154,4 +138,3 @@ connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that direc
 - Authorization refused: only workspace owners and super admins can grant access.
 - Missing tools: call `token_get` to check scopes and permission, then refresh the MCP client so
   `tools/list` runs again.
-- New API not visible: the server refreshes the OpenAPI spec every 5 minutes.

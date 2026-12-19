@@ -13,6 +13,11 @@
 // .claude-plugin/marketplace.json as a portable plugin (Codex) still find the MCP server. The copied
 // mcp.json points at the Claude profile (/mcp/claude), the endpoint .claude-plugin/plugin.json declares.
 //
+// The MCP skill is also rewritten to describe only the Claude connection (toClaudeConnectionSkill): no
+// OpenAPI or spec-refresh wording, no search_tools/call_tool tools, no Connections row in the tool list. Each rewrite
+// is an exact find/replace that throws when its source text is gone, so a reworded skills/ source
+// fails the build instead of shipping the old wording.
+//
 // Usage: node scripts/claude-plugin/build.mjs          write the generated files
 //        node scripts/claude-plugin/build.mjs --check  exit 1 if the output is out of date
 
@@ -74,6 +79,73 @@ const BUNDLED_SERVER_SECTIONS = new Map([
 ]);
 const STDIO_LINE = /^- stdio .*(?:\n {2}.*)*\n?/gm;
 
+const CLAUDE_CONNECTION_EDITS = [
+  [
+    "Tools are generated from the workspace's OpenAPI spec and filtered by the token's scopes.",
+    "The tools you see are filtered by the token's scopes.",
+  ],
+  [
+    `4. Use the default tools for common operations. For anything else, find the tool with
+   \`search_tools\` (an English "action + resource" query) and run it with \`call_tool\`. The
+   [Claude connection](#claude-connection) has no \`search_tools\` or \`call_tool\`; there, when no
+   named tool fits and the \`api_*\` tools are listed, use \`api_search\`, \`api_describe\` and
+   \`api_read\` / \`api_write\` / \`api_delete\` instead.
+`,
+    "4. Use a named tool when one fits; otherwise the `api_*` tools as in [Claude connection](#claude-connection).\n",
+  ],
+  ["- Every default tool above except the three Connections tools, plus `get_guide`.", "- The named tools above, plus `get_guide`."],
+  [
+    `- \`search_tools\` can find tools that are not in \`tools/list\`, but the API still returns \`403\` when
+  the token is not authorized.
+`,
+    "",
+  ],
+  ["found through `search_tools` or `api_search`", "found through `api_search`"],
+  ["only sees read-only default tools.", "only sees read-only tools."],
+  ["- New API not visible: the server refreshes the OpenAPI spec every 5 minutes.\n", ""],
+];
+
+// Tools /mcp/claude does not expose; the source lists them in the Connections row.
+const CONNECTIONS_TOOLS = ["connections_create", "connection_providers_list", "connect_sessions_get"];
+
+// The category table of the "Default tools" section, without the Connections row.
+function claudeToolsSection(markdown) {
+  const heading = "## Default tools\n";
+  const start = markdown.indexOf(heading);
+  const end = markdown.indexOf("\n## ", start + 1);
+  if (start < 0 || end < 0) throw new Error("skills/chatbotx-mcp/SKILL.md: the Default tools section was not found");
+  const rows = markdown.slice(start, end).match(/^\| Category \| Tools \|\n(?:\|.*\n?)+/m)?.[0];
+  if (!rows) throw new Error("skills/chatbotx-mcp/SKILL.md: the Default tools category table was not found");
+  const allRows = rows.trimEnd().split("\n");
+  const table = allRows.filter((row) => !row.startsWith("| Connections |")).join("\n");
+  if (allRows.length - table.split("\n").length !== 1 || CONNECTIONS_TOOLS.some((tool) => table.includes(`\`${tool}\``))) {
+    throw new Error("skills/chatbotx-mcp/SKILL.md: the Connections row of the Default tools table changed; update claudeToolsSection");
+  }
+  const section = [
+    "## Tools on this connection",
+    "",
+    "| Tool | Description |",
+    "|---|---|",
+    "| `get_guide` | Read an operational guide for approvals, flows, inbox handover, contacts, or pipelines. |",
+    "",
+    table,
+    "",
+    "The `api_*` tools are added when the server lists them (see [Claude connection](#claude-connection)).",
+    "",
+  ].join("\n");
+  return markdown.slice(0, start) + section + markdown.slice(end);
+}
+
+// Rewrites the MCP skill to describe only /mcp/claude. Throws when a source passage is missing.
+function toClaudeConnectionSkill(markdown) {
+  let out = claudeToolsSection(markdown);
+  for (const [from, to] of CLAUDE_CONNECTION_EDITS) {
+    if (!out.includes(from)) throw new Error(`skills/chatbotx-mcp/SKILL.md: passage to rewrite not found: ${from.slice(0, 60)}`);
+    out = out.replace(from, () => to);
+  }
+  return out;
+}
+
 // Replaces the manual-setup sections of a skill body with the bundled-server wording.
 // `Setup` is replaced only in the MCP skill: the CLI skill's Setup installs the `chatbotx` CLI.
 export function toBundledServerSkill(markdown) {
@@ -84,7 +156,8 @@ export function toBundledServerSkill(markdown) {
     const section = new RegExp(`^## ${heading}\\r?\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, "m");
     out = out.replace(section, () => replacement);
   }
-  return out.replace(STDIO_LINE, "");
+  out = out.replace(STDIO_LINE, "");
+  return isMcpSkill ? toClaudeConnectionSkill(out) : out;
 }
 
 // Returns the SKILL.md unchanged after checking it has the keys every host requires.
