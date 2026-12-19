@@ -31,7 +31,7 @@ This repository intentionally excludes internal development skills.
 | Transport | URL | Use for |
 |---|---|---|
 | Streamable HTTP | `https://app.chatbotx.io/mcp/messages` | every modern MCP client (default in the manifests here except the Claude plugin) |
-| Streamable HTTP, Claude profile | `https://app.chatbotx.io/mcp/claude` | the Claude plugin and directory connector: a fixed tool set, no `search_tools`/`call_tool` |
+| Streamable HTTP, Claude profile | `https://app.chatbotx.io/mcp/claude` | the Claude plugin and directory connector: a fixed tool set plus the split catalog tools (`api_search`, `api_describe`, `api_read`, `api_write`, `api_delete`) when listed; no `search_tools`/`call_tool` |
 | SSE (legacy) | `https://app.chatbotx.io/mcp/sse` | ChatGPT connectors and clients that only speak SSE |
 | stdio | `npx -y chatbotx-mcp` + `CHATBOTX_API_KEY` | self-hosted instances, CI, headless agents |
 
@@ -82,8 +82,13 @@ The plugin loads the MCP skill (`chatbotx-mcp`) only. The CLI skill (`chatbotx`)
 plugin because it installs an npm package; add it with `npx skills add ChatbotXIO/chatbotx-agent --skill chatbotx`.
 The plugin connects to the hosted Claude profile (`/mcp/claude`), the fixed
 tool set submitted to Anthropic's plugin directory. Run `/mcp`, pick `chatbotx`, and authenticate
-in the browser. No API key is stored. For the full API surface (`search_tools` and `call_tool`),
-add the default endpoint instead of, or alongside, the plugin:
+in the browser. No API key is stored. When the server lists the catalog tools,
+`api_search` and `api_describe` find and check an operation without a tool of its own, and
+`api_read`, `api_write` and `api_delete` run it by kind. Writes and deletes return
+`CONFIRMATION_REQUIRED` first and run only after you approve; a delete needs the same approval as a
+write and is not offered to a read-only token.
+
+To use the default endpoint with `search_tools` and `call_tool` instead of, or alongside, the plugin:
 
 ```bash
 claude mcp add chatbotx -t http -s user https://app.chatbotx.io/mcp/messages
