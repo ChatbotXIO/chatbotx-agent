@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import {
   PORTABLE_FRONTMATTER_KEYS,
   buildOutputs,
+  buildRootCopies,
+  toClaudeMcpConfig,
   toBundledServerSkill,
   toPortableSkill,
   validateSkill,
@@ -75,7 +77,7 @@ test("the plugin copy keeps only name/description/license and the body", () => {
 test("every generated file is its source in skills/ with portable frontmatter", () => {
   const outputs = buildOutputs();
 
-  assert.ok([...outputs.keys()].filter((p) => p.endsWith("SKILL.md")).length >= 2);
+  assert.ok([...outputs.keys()].filter((p) => p.endsWith("SKILL.md")).length >= 1);
   for (const [path, content] of outputs) {
     const source = readFileSync(join(SKILLS_DIR, path), "utf8");
     const expected = path.endsWith("SKILL.md")
@@ -113,4 +115,45 @@ test("toBundledServerSkill swaps only the Setup and MCP alternative sections", (
   assert.match(out, /already declares the ChatbotX MCP server/);
   assert.match(out, /## Workflow\n\nkeep/);
   assert.doesNotMatch(out, /claude mcp add|\nold/);
+});
+
+test("the CLI skill is not shipped, only chatbotx-mcp", () => {
+  const paths = [...buildOutputs().keys()];
+  assert.ok(paths.length > 0);
+  for (const p of paths) assert.match(p, /^chatbotx-mcp[\\/]/, p);
+  assert.ok(!paths.some((p) => /^chatbotx[\\/]/.test(p)));
+});
+
+test("the copied mcp.json names only the Claude profile endpoint", () => {
+  const text = buildRootCopies().get("mcp.json");
+  assert.match(text, /\/mcp\/claude"/);
+  assert.doesNotMatch(text, /mcp\/messages|mcp\/sse/);
+  const servers = Object.values(JSON.parse(text).mcpServers);
+  assert.ok(servers.length > 0);
+  for (const server of servers) assert.equal(server.url, "https://app.chatbotx.io/mcp/claude");
+  assert.ok(text.endsWith("}\n"));
+});
+
+test("toClaudeMcpConfig rewrites each server url and keeps the other keys", () => {
+  const input = '{\n  "mcpServers": {\n    "a": { "type": "x", "url": "https://h/mcp/messages" }\n  }\n}\n';
+  const out = JSON.parse(toClaudeMcpConfig(input));
+  assert.deepEqual(out.mcpServers.a, { type: "x", url: "https://app.chatbotx.io/mcp/claude" });
+});
+
+test("nothing shipped in plugins/chatbotx runs a package or names an undeclared endpoint", () => {
+  const pluginDir = join(SKILLS_DIR, "..", "plugins", "chatbotx");
+  const claudeManifest = readFileSync(join(pluginDir, ".claude-plugin", "plugin.json"), "utf8");
+  const shipped = new Map([
+    ...[...buildOutputs()].map(([p, c]) => [`skills/${p}`, c]),
+    ...buildRootCopies(),
+    ["README.md", readFileSync(join(pluginDir, "README.md"), "utf8")],
+    [".claude-plugin/plugin.json", claudeManifest],
+  ]);
+  for (const [path, content] of shipped) {
+    assert.doesNotMatch(content, /npm (install|i )|npx |pnpm dlx|bunx|uvx/, path);
+    assert.doesNotMatch(content, /mcp\/messages|mcp\/sse/, path);
+  }
+  const declared = JSON.parse(claudeManifest).mcpServers.chatbotx.url;
+  const copied = JSON.parse(buildRootCopies().get("mcp.json")).mcpServers.chatbotx.url;
+  assert.equal(copied, declared);
 });

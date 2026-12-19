@@ -3,7 +3,7 @@
   "mcpServers": {
     "chatbotx": {
       "type": "streamable-http",
-      "url": "https://app.chatbotx.io/mcp/messages"
+      "url": "https://app.chatbotx.io/mcp/claude"
     }
   }
 }

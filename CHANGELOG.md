@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.4
+
+- The Claude plugin no longer ships the CLI skill (`chatbotx`). It told the agent to install the
+  `chatbotx` npm package, and the Claude plugin directory allows npm packages only for Verified
+  organizations. The plugin bundles the `chatbotx-mcp` skill only; the CLI skill is still available
+  through `npx skills add`, ClawHub and OpenClaw.
+- The `mcp.json` copied into `plugins/chatbotx` now points at `https://app.chatbotx.io/mcp/claude`, the
+  endpoint the plugin manifest declares, instead of `/mcp/messages`. The root `mcp.json` is unchanged.
+- The plugin README has a new section listing what the plugin runs, sends and fetches, including that
+  `get_guide` returns static guide text built into the server.
+- The Claude plugin manifest (`plugins/chatbotx/.claude-plugin/plugin.json`) drops the `cli` and
+  `automation` keywords.
+- `skills/` is unchanged apart from the version.
+
 ## 1.2.3
 
 - The Claude plugin copy of the skills no longer tells anyone to add an MCP server by hand. Its

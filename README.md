@@ -78,7 +78,9 @@ run `npm install -g chatbotx` on first use if the command is missing.
 /plugin install chatbotx@chatbotx-agent
 ```
 
-The plugin loads both skills and connects to the hosted Claude profile (`/mcp/claude`), the fixed
+The plugin loads the MCP skill (`chatbotx-mcp`) only. The CLI skill (`chatbotx`) is not part of the
+plugin because it installs an npm package; add it with `npx skills add ChatbotXIO/chatbotx-agent --skill chatbotx`.
+The plugin connects to the hosted Claude profile (`/mcp/claude`), the fixed
 tool set submitted to Anthropic's plugin directory. Run `/mcp`, pick `chatbotx`, and authenticate
 in the browser. No API key is stored. For the full API surface (`search_tools` and `call_tool`),
 add the default endpoint instead of, or alongside, the plugin:
