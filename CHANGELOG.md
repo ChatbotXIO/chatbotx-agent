@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.5
+
+- The `chatbotx-mcp` skill, the plugin README and the main README describe the Claude connection's
+  catalog tools (`api_search`, `api_describe`, `api_read`, `api_write`, `api_delete`), available when
+  the server lists them. They no longer say the connection cannot reach operations outside the fixed
+  list. When neither a named tool nor a catalog tool fits, the skill sends the user to the app.
+- A delete on the Claude connection needs the same `CONFIRMATION_REQUIRED` / `_confirm` approval as a
+  write and is not offered to a read-only token.
+
 ## 1.2.4
 
 - The Claude plugin no longer ships the CLI skill (`chatbotx`). It told the agent to install the

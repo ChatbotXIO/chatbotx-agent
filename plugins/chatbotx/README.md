@@ -10,7 +10,7 @@ extra frontmatter that ClawHub reads.
 
 The bundled MCP server is the ChatbotX Claude profile, `https://app.chatbotx.io/mcp/claude`: a
 fixed set of ChatbotX tools for contacts, conversations, flows, sequences, broadcasts, pipelines,
-and analytics, signed in with OAuth. Reads run without a prompt; every tool that changes data asks
+and analytics, plus catalog tools when the server lists them, signed in with OAuth. Reads run without a prompt; every tool that changes data asks
 first.
 
 This plugin ships the MCP skill (`chatbotx-mcp`) only. The CLI skill (`chatbotx`) is not included
@@ -31,6 +31,11 @@ contains Markdown skill text, JSON manifests, a license and an icon only.
 Sends: workspace data goes only to `app.chatbotx.io`, through the one MCP server the plugin
 declares, `https://app.chatbotx.io/mcp/claude`. Requests carry the tool calls you approve, and you
 sign in with OAuth in the browser. No API key is stored, and the plugin contacts no other host.
+
+Catalog tools: when the server lists them, `api_search` and `api_describe` read the server's own
+operation catalog, not outside content. `api_read` reads workspace data. `api_write` and
+`api_delete` change data on app.chatbotx.io only after you approve, are not offered to a read-only
+token, and a delete runs only within your own permissions.
 
 Fetches: nothing from other sources. The `get_guide` tool returns static guide text that is built
 into the ChatbotX server; it is not content fetched from elsewhere, and the skills do not pull

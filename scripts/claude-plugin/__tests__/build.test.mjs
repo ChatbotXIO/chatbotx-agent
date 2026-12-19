@@ -152,8 +152,15 @@ test("nothing shipped in plugins/chatbotx runs a package or names an undeclared 
   for (const [path, content] of shipped) {
     assert.doesNotMatch(content, /npm (install|i )|npx |pnpm dlx|bunx|uvx/, path);
     assert.doesNotMatch(content, /mcp\/messages|mcp\/sse/, path);
+    assert.doesNotMatch(content, /allow claude to delete|delete setting|deletes allowed/i, path);
   }
   const declared = JSON.parse(claudeManifest).mcpServers.chatbotx.url;
   const copied = JSON.parse(buildRootCopies().get("mcp.json")).mcpServers.chatbotx.url;
   assert.equal(copied, declared);
+});
+
+test("the Claude connection keeps a fallback when no api_* tool is listed", () => {
+  const skill = buildOutputs().get("chatbotx-mcp/SKILL.md");
+  assert.match(skill, /No `search_tools` or `call_tool`/);
+  assert.match(skill, /no listed `api_\*` tool can run the operation[\s\S]*?the tool for its kind is not listed[\s\S]*?`api_search` finds nothing\), the operation is\s+not available on this connection/);
 });

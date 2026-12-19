@@ -27,7 +27,9 @@ If the tools are not connected yet, run `/mcp` in Claude Code and sign in to `ch
    ask the user which one; do not pick the first.
 4. Use the default tools for common operations. For anything else, find the tool with
    `search_tools` (an English "action + resource" query) and run it with `call_tool`. The
-   [Claude connection](#claude-connection) has no `search_tools` or `call_tool`.
+   [Claude connection](#claude-connection) has no `search_tools` or `call_tool`; there, when no
+   named tool fits and the `api_*` tools are listed, use `api_search`, `api_describe` and
+   `api_read` / `api_write` / `api_delete` instead.
 5. When a write returns `CONFIRMATION_REQUIRED`, follow [Confirmation](#confirmation).
 6. Verify each write with the matching `get`, `list`, or message-history tool.
 
@@ -95,10 +97,23 @@ The ChatbotX plugin and connector for Claude (claude.ai, Claude Desktop, Cowork,
 connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that directory:
 
 - Every default tool above except the three Connections tools, plus `get_guide`.
-- No `search_tools` or `call_tool`. An operation outside the list (deletes, coupons, products,
-  webhooks, workspace members, connecting channels) is not available on this connection. Use the
-  `chatbotx` CLI or the ChatbotX app for it, and tell the user so instead of looking for a
-  workaround.
+- No `search_tools` or `call_tool`. Connecting channels is done in the ChatbotX app, never through
+  this connection, whatever else is listed.
+- Prefer a named tool. Only when none fits and the `api_*` tools are listed, find the operation
+  with `api_search`, read its input schema and kind with `api_describe`, then run it with the tool
+  `api_describe` names: `api_read` for a read, `api_write` for a create or update, `api_delete`
+  for a delete. Each refuses an operation of another kind. `api_write` is not offered to a
+  read-only token, and `api_delete` is not offered when `token_get` says `canDelete: false`.
+- `api_write` and `api_delete` use the same approval step as every change: the first call returns
+  `CONFIRMATION_REQUIRED`. Put `_confirm: true` inside `arguments` and repeat the call only after
+  the user approves.
+- A delete needs the user's approval like any change and runs only within the user's own
+  permissions. When a delete is refused, tell the user; do not try to reach the same result
+  another way.
+- When no named tool fits and no listed `api_*` tool can run the operation (no `api_*` tool is
+  listed, the tool for its kind is not listed, or `api_search` finds nothing), the operation is
+  not available on this connection. Tell the user to do it in the ChatbotX app; do not try to
+  reach the same result another way.
 - Every tool that changes data is marked destructive, so Claude asks before each one. The
   `CONFIRMATION_REQUIRED` step still applies after that.
 
@@ -122,7 +137,7 @@ connect to `https://app.chatbotx.io/mcp/claude`, a fixed tool set for that direc
    real customers.
 4. For flows, call `schemas_flow_spec` and `flows_validate` before publishing a generated spec.
    A draft-only request never publishes or sends.
-5. For destructive operations found through `search_tools`, fetch the current resource first and
+5. For destructive operations found through `search_tools` or `api_search`, fetch the current resource first and
    verify the exact id.
 6. When a tool returns a URL, `nextAction`, or `awaiting_selection` (OAuth or channel connection),
    show it to the user and wait for them to finish before reading the connection state.
